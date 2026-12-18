@@ -22,11 +22,12 @@ jobs:
         with:
           fetch-depth: 0
       - name: Test Git version resolution
-        run: sh tools/test-version.sh
+        run: umask 0022 && sh tools/test-version.sh
       - name: Resolve build identity and validate release tags
         id: metadata
         shell: bash
         run: |
+          umask 0022
           set -euo pipefail
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             version="$(sh tools/version.sh --release "$GITHUB_REF_NAME")"
@@ -61,6 +62,7 @@ jobs:
 
       - name: Verify Node.js and pnpm
         run: |
+          umask 0022
           node --version
           pnpm --version
           test "$(node --version)" = "v$(cat .nvmrc)"
@@ -68,6 +70,7 @@ jobs:
 
       - name: Verify package metadata
         run: |
+          umask 0022
           node <<'NODE'
           const pkg = require("./package.json");
 
@@ -84,28 +87,30 @@ jobs:
           test ! -e package-lock.json
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: umask 0022 && pnpm install --frozen-lockfile
 
       - name: Audit all dependency severities
-        run: pnpm audit --audit-level low
+        run: umask 0022 && pnpm audit --audit-level low
 
       - name: Verify dependency policy
-        run: pnpm ignored-builds
+        run: umask 0022 && pnpm ignored-builds
 
       - name: Prepare example config
         run: |
+          umask 0022
           if [ ! -f config.yaml ] && [ -f config.example.yaml ]; then
             cp config.example.yaml config.yaml
           fi
 
       - name: Check configuration
-        run: pnpm check-config
+        run: umask 0022 && pnpm check-config
 
       - name: Run tests
-        run: pnpm test
+        run: umask 0022 && pnpm test
 
       - name: Check JavaScript syntax
         run: |
+          umask 0022
           find src -type f -name '*.js' -print0 |
             xargs -0 -r -n1 node --check
 
@@ -125,6 +130,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Install Docker CLI and Buildx
         run: |
+          umask 0022
           apt-get update
           apt-get install --yes --no-install-recommends ca-certificates curl
           install -m 0755 -d /etc/apt/keyrings
@@ -145,15 +151,16 @@ jobs:
           docker version
           docker buildx version
       - name: Trust the SeasonalNet Harbor CA
-        run: update-ca-certificates
+        run: umask 0022 && update-ca-certificates
       - name: Log in to Harbor
         env:
           HARBOR_CI_USERNAME: ${{ secrets.HARBOR_CI_USERNAME }}
           HARBOR_CI_PASSWORD: ${{ secrets.HARBOR_CI_PASSWORD }}
-        run: printf '%s' "$HARBOR_CI_PASSWORD" | docker login registry.lan.seasonalnet.org --username "$HARBOR_CI_USERNAME" --password-stdin
+        run: umask 0022 && printf '%s' "$HARBOR_CI_PASSWORD" | docker login registry.lan.seasonalnet.org --username "$HARBOR_CI_USERNAME" --password-stdin
       - name: Build and push images
         shell: bash
         run: |
+          umask 0022
           set -euo pipefail
           publish() {
             local image="$1" dockerfile="$2" context="$3"
